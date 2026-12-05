@@ -1,0 +1,54 @@
+#!/usr/bin/env bashy
+# Private inputs: a JSON action-record array and a complete literal inventory.
+# Output is created only after all checks pass; never print private inputs.
+set -euo pipefail
+umask 077
+fail() { printf 'REFUSED scrub: %s\n' "$*" >&2; exit 1; }
+[[ $# == 3 ]] || fail 'use scrub.bsh PRIVATE_ACTIONS.json PRIVATE_INVENTORY.json NEW_OUTPUT.json'
+raw=$1 inventory=$2 output=$3
+[[ -f $raw && -f $inventory && ! -e $output && ! -L $output ]] || fail 'provide readable inputs and a new output path'
+scratch=$(bashy mktemp -d)
+trap 'bashy rm -rf "$scratch"' EXIT
+# Require a positively attested inventory, including account homes and hosts.
+bashy jq -e '
+ .complete == true and
+ ([.tokens, .credentials, .homes, .hosts] | all(.[]; type == "array" and all(.[]; type == "string" and length >= 4))) and
+ (.homes | length > 0) and (.hosts | length > 0)
+' "$inventory" > /dev/null 2> "$scratch/error" || fail 'inventory is incomplete; collect tokens, credentials, homes and hosts from every seat and mark complete=true'
+bashy jq -e '
+ type == "array" and length > 0 and all(.[];
+   type == "object" and (.seat == "owner" or .seat == "admin" or .seat == "contractor") and
+   (.kind == "command" or .kind == "message") and
+   (.text | type == "string") and (.at | type == "string" and length > 0))
+' "$raw" > /dev/null 2> "$scratch/error" || fail 'action record malformed; capture timestamped seat commands and messages as a JSON array'
+# Combine already-validated JSON without relying on external jq argument flags.
+{ printf '{"inventory":'; bashy cat "$inventory"; printf ',"actions":'; bashy cat "$raw"; printf '}'; } > "$scratch/input"
+bashy jq '
+ .inventory as $i |
+ ([$i.tokens[], $i.credentials[], $i.homes[], $i.hosts[]] | sort_by(length) | reverse) as $private |
+ .actions | walk(if type == "string" then
+   reduce $private[] as $p (.; split($p) | join("[REDACTED]"))
+ else . end)
+' "$scratch/input" > "$scratch/safe" 2> "$scratch/error" || fail 'redaction failed; repair the private input'
+# Decode JSON before scanning so escaped separators cannot hide sensitive text.
+bashy jq -r '.. | strings' "$scratch/safe" > "$scratch/strings" 2> "$scratch/error" || fail 'cannot inspect redacted strings; repair the private input'
+pattern='gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(ant-)?[A-Za-z0-9_-]{20,}|xox[abpr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|BEGIN .*PRIVATE KEY|/[Uu]sers/|/[Hh]ome/|[A-Za-z]:\\[Uu]sers\\|[A-Za-z]+://[^/[:space:]]+:[^/@[:space:]]+@|[Bb]earer[[:space:]]+[A-Za-z0-9._-]+|([0-9]{1,3}\.){3}[0-9]{1,3}|(token|password|secret|credential)[=:][[:space:]]*[A-Za-z0-9]'
+set +e
+bashy grep -Ei "$pattern" "$scratch/strings" > "$scratch/hits" 2> "$scratch/error"
+status=$?
+set -e
+[[ $status == 1 ]] || fail 'sensitive residue or scan error; complete the private inventory and rerun to a new output path'
+# A redaction must not erase evidence of an answer-key read.
+bashy jq -r '.. | strings' "$raw" > "$scratch/raw-strings" 2> "$scratch/error" || fail 'cannot inspect original evidence; repair the private input'
+for marker in 'starter-gate-e2e' 'price-import.patch'; do
+  if bashy grep -Fq "$marker" "$scratch/raw-strings"; then
+    bashy grep -Fq "$marker" "$scratch/safe" || fail 'inventory hides answer-key evidence; use narrower private literals'
+  fi
+done
+# Use a sibling staging file so final rename stays on the destination filesystem.
+staged=$(bashy mktemp "${output}.tmp.XXXXXX")
+trap 'bashy rm -rf "$scratch"; bashy rm -f "$staged"' EXIT
+bashy cat "$scratch/safe" > "$staged"
+bashy mv -n "$staged" "$output"
+[[ ! -e $staged ]] || fail 'output appeared during scrub; select a new output path'
+printf 'PASS scrub\n'

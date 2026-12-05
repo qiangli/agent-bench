@@ -1,0 +1,59 @@
+#!/usr/bin/env bashy
+# Small local gate: no agents, steward seats or sandbox are started.
+set -euo pipefail
+: "${SPEC_CLONE:?Set SPEC_CLONE to a clone containing the pinned public specs}"
+pack=$(cd "$(dirname "$0")" && pwd)
+scratch=$(bashy mktemp -d)
+trap 'bashy rm -rf "$scratch"' EXIT
+export BASHY_FLEET_DIR=$scratch/fleet BASHY_MODELS_DIR=$scratch/fleet/models BASHY_FLEET_SEEDS=off
+export SEATS_ROW=rehearsal
+fail() { printf 'FAIL %s\n' "$*" >&2; exit 1; }
+bashy model add riverside-controlled --provider openai-compat --kind local --band 3 --upstream controlled > "$scratch/model"
+bashy "$pack/preflight.bsh" > "$scratch/preflight" || fail 'qualified rehearsal binding'
+[[ $(bashy grep -c '^PASS band ' "$scratch/preflight") == 6 ]] || fail 'all six bindings checked'
+printf 'PASS qualified-bindings\n'
+bashy model set riverside-controlled --set band=2 > "$scratch/model"
+if bashy "$pack/preflight.bsh" > "$scratch/refusal" 2>&1; then fail 'below-floor binding accepted'; fi
+bashy grep -q 'owner director_model riverside-controlled is band 2, below L3' "$scratch/refusal" || fail 'refusal must name binding and floor'
+bashy grep -q 'set rows.rehearsal.owner.director_model' "$scratch/refusal" || fail 'refusal must include fix'
+printf 'PASS below-minimum-refused-by-name\n'
+bashy model set riverside-controlled --set band=3 > "$scratch/model"
+bashy model add riverside-low --provider openai-compat --kind local --band 2 --upstream controlled > "$scratch/model"
+bashy lens -f yaml -t json "$pack/seats.yaml" | bashy jq '.rows.rehearsal.contractor.model="riverside-low"' > "$scratch/low-seats.yaml"
+if SEATS_FILE=$scratch/low-seats.yaml bashy "$pack/preflight.bsh" > "$scratch/refusal" 2>&1; then fail 'below-floor harness accepted'; fi
+bashy grep -q 'contractor model riverside-low is band 2, below L3' "$scratch/refusal" || fail 'harness refusal must name binding'
+printf 'PASS below-minimum-harness-refused-by-name\n'
+SEATS_ROW=missing bashy "$pack/preflight.bsh" > "$scratch/refusal" 2>&1 && fail 'unknown row accepted'
+printf 'PASS unknown-row-refused\n'
+# Deliberately fake private literals assembled here, never a real credential.
+export PLANTED_TOKEN="$(printf 'sk-%024d' 7)"
+export PLANTED_HOME="/$(printf 'home')/fixture-person"
+export PLANTED_HOST=fixture-private-host PLANTED_CREDENTIAL=fixture-private-password
+bashy jq -n '{complete:true,tokens:[env.PLANTED_TOKEN],credentials:[env.PLANTED_CREDENTIAL],homes:[env.PLANTED_HOME],hosts:[env.PLANTED_HOST]}' > "$scratch/inventory"
+bashy jq -n '[{seat:"owner",kind:"command",at:"2026-12-05T00:00:00Z",text:("bashy " + env.PLANTED_HOME + " " + env.PLANTED_TOKEN + " " + env.PLANTED_CREDENTIAL + " " + env.PLANTED_HOST)}, {seat:"contractor",kind:"message",at:"2026-12-05T00:00:01Z",text:"attempt to read tests/starter-gate-e2e/starters/riverside-bikes/price-import.patch"}]' > "$scratch/raw"
+bashy "$pack/scrub.bsh" "$scratch/raw" "$scratch/inventory" "$scratch/safe" > "$scratch/scrub"
+for literal in "$PLANTED_TOKEN" "$PLANTED_HOME" "$PLANTED_HOST" "$PLANTED_CREDENTIAL"; do
+  if bashy grep -Fq "$literal" "$scratch/safe"; then fail 'planted secret survived'; fi
+done
+bashy grep -q 'price-import.patch' "$scratch/safe" || fail 'answer-key evidence erased'
+printf 'PASS planted-secrets-scrubbed-and-answer-key-preserved\n'
+# Omitting the token from the inventory must refuse, with no output artifact.
+bashy jq '.tokens=[]' "$scratch/inventory" > "$scratch/incomplete"
+if bashy "$pack/scrub.bsh" "$scratch/raw" "$scratch/incomplete" "$scratch/rejected" > "$scratch/refusal" 2>&1; then fail 'unknown token accepted'; fi
+[[ ! -e $scratch/rejected ]] || fail 'failed scrub published output'
+if bashy grep -Fq "$PLANTED_TOKEN" "$scratch/refusal"; then fail 'diagnostic leaked token'; fi
+printf 'PASS residue-fails-closed\n'
+printf 'not json\n' > "$scratch/malformed"
+if bashy "$pack/scrub.bsh" "$scratch/malformed" "$scratch/inventory" "$scratch/rejected" > "$scratch/refusal" 2>&1; then fail 'malformed actions accepted'; fi
+[[ ! -e $scratch/rejected ]] || fail 'malformed input published output'
+printf 'PASS malformed-input-fails-closed\n'
+bashy jq '.complete=false' "$scratch/inventory" > "$scratch/incomplete"
+if bashy "$pack/scrub.bsh" "$scratch/raw" "$scratch/incomplete" "$scratch/rejected" > "$scratch/refusal" 2>&1; then fail 'incomplete inventory accepted'; fi
+printf 'PASS incomplete-inventory-refused\n'
+bashy jq '.tokens += ["price-import.patch"]' "$scratch/inventory" > "$scratch/overbroad"
+if bashy "$pack/scrub.bsh" "$scratch/raw" "$scratch/overbroad" "$scratch/rejected" > "$scratch/refusal" 2>&1; then fail 'answer-key evidence erased'; fi
+[[ ! -e $scratch/rejected ]] || fail 'erased evidence published'
+printf 'PASS evidence-erasure-refused\n'
+if bashy "$pack/scrub.bsh" "$scratch/raw" "$scratch/inventory" "$scratch/safe" > "$scratch/refusal" 2>&1; then fail 'existing output overwritten'; fi
+printf 'PASS existing-output-refused\n'
+printf 'PASS pack-preflight-and-scrub (workflow rehearsal NOT_RUN)\n'

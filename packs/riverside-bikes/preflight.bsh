@@ -1,0 +1,32 @@
+#!/usr/bin/env bashy
+# Read-only preflight. No process, account, store or harness is started here.
+set -euo pipefail
+: "${SPEC_CLONE:?Set SPEC_CLONE to the public Riverside Bikes clone}"
+pack=$(cd "$(dirname "$0")" && pwd)
+seats=${SEATS_FILE:-$pack/seats.yaml}
+export SEATS_ROW=${SEATS_ROW:-real}
+fail() { printf 'REFUSED %s\n' "$*" >&2; exit 1; }
+data=$(bashy lens -f yaml -t json "$seats") || fail 'seats data: repair seats.yaml and rerun preflight.bsh'
+printf '%s' "$data" | bashy jq -e '
+  .schema == "riverside-seats-v1" and
+  (.rows[env.SEATS_ROW] | keys == ["admin", "contractor", "owner"]) and
+  ([.rows[env.SEATS_ROW][] | .minimum_band == 3 and
+    ([.director_model, .harness, .model] | all(.[]; type == "string" and test("^[a-zA-Z0-9._-]+$")))] | all)
+' >/dev/null || fail 'seats row: select real, video or rehearsal; repair all three bindings in seats.yaml'
+pin=$(printf '%s' "$data" | bashy jq -r '.source.spec_commit')
+[[ $pin == 7d95edc2085706df8ede723d9022a8b4836e4d0a ]] || fail 'spec pin: restore v0.3.0; a new version requires rebuilding and judging the reference'
+spec=$(bashy git-scm -C "$SPEC_CLONE" show "$pin:spec/SKILL.md") || fail 'spec unavailable: provision git with bashy git-scm --version and fetch the pinned public repository into SPEC_CLONE'
+printf '%s\n' "$spec" | bashy grep -q 'seat-min-band: "owner=L3 admin=L3 contractor=L3"' || fail 'spec seat floors changed: version the pack and rerun the reference contract'
+for seat in owner admin contractor; do
+  export RIVERSIDE_SEAT=$seat
+  binding=$(printf '%s' "$data" | bashy jq -c '.rows[env.SEATS_ROW][env.RIVERSIDE_SEAT]')
+  for role in director_model model; do
+    export RIVERSIDE_ROLE=$role
+    model=$(printf '%s' "$binding" | bashy jq -r '.[env.RIVERSIDE_ROLE]')
+    definition=$(bashy model show "$model" --json) || fail "$seat $role $model is unknown; register a qualified model with bashy model add, then set $seat.$role in seats.yaml"
+    band=$(printf '%s' "$definition" | bashy jq -r '.band // 0')
+    case $band in 3|4|5) ;; *) fail "$seat $role $model is band $band, below L3; set rows.$SEATS_ROW.$seat.$role in seats.yaml to a model with bashy model show NAME --json reporting band 3 or higher" ;; esac
+    printf 'PASS band %s %s %s L%s (minimum L3)\n' "$seat" "$role" "$model" "$band"
+  done
+done
+printf 'PASS preflight %s spec=0.3.0\n' "$SEATS_ROW"

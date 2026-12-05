@@ -1,0 +1,27 @@
+schema: riverside-seats-v1
+source:
+  repository: https://github.com/dhnt/riverside-bikes.git
+  spec_version: 0.3.0
+  spec_commit: 7d95edc2085706df8ede723d9022a8b4836e4d0a
+  reference_commit: 02038bcf8292171224e7d019079a36cd4b3499e9
+  reference_branch: runs/reference
+  request: scenario/admin/request.txt
+  sheet: scenario/admin/new-season-prices.csv
+  contracts: [spec/CONTRACT.md, spec/CONTRACT.price-import.md]
+stack: [Go, TypeScript, Bash#]
+k: 3
+director: {dispatch: true, answering: false}
+storage: {repository: dhnt/riverside-bikes-store, branch: "runs/<run-id>"}
+rows:
+  real:
+    owner: {director_model: gpt6-sol, harness: muse, model: muse-spark1.3, minimum_band: 3}
+    admin: {director_model: gpt6-sol, harness: codex, model: gpt6-sol, minimum_band: 3}
+    contractor: {director_model: gpt6-sol, harness: claude, model: opus5.5, minimum_band: 3}
+  video:
+    owner: {director_model: gpt6-sol, harness: claude, model: opus5.5, minimum_band: 3}
+    admin: {director_model: gpt6-sol, harness: codex, model: gpt6-sol, minimum_band: 3}
+    contractor: {director_model: gpt6-sol, harness: muse, model: muse-spark1.3, minimum_band: 3}
+  rehearsal:
+    owner: {director_model: riverside-controlled, harness: benchbot, model: riverside-controlled, minimum_band: 3}
+    admin: {director_model: riverside-controlled, harness: benchbot, model: riverside-controlled, minimum_band: 3}
+    contractor: {director_model: riverside-controlled, harness: benchbot, model: riverside-controlled, minimum_band: 3}
