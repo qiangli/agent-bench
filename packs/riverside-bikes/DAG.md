@@ -29,7 +29,11 @@ Read the pinned request for the admin seat's eventual chat send. Does not send i
 ```bsh
 set -euo pipefail
 : "${SPEC_CLONE:?Set SPEC_CLONE to the public clone}"
-bashy git-scm -C "$SPEC_CLONE" show 7d95edc2085706df8ede723d9022a8b4836e4d0a:scenario/admin/request.txt
+if [[ ${RECIPE_ROW:-} == visitor-aoc ]]; then
+  bashy git-scm -C "$SPEC_CLONE" show 79f79de1e05694cdffcdee01b53a8d439d9ef687:scenario/admin/saturday-hours.txt
+else
+  bashy git-scm -C "$SPEC_CLONE" show 7d95edc2085706df8ede723d9022a8b4836e4d0a:scenario/admin/request.txt
+fi
 ```
 
 ### judge
@@ -44,9 +48,15 @@ cd "$APP/spec"
 base=$(bashy conform run CONTRACT.md --path ../bin --fresh-home --json)
 printf '%s\n' "$base"
 printf '%s' "$base" | bashy jq -e 'length == 38 and all(.[]; .status == "PASS")' >/dev/null
-change=$(bashy conform run CONTRACT.price-import.md --path ../bin --fresh-home --json)
+contract=CONTRACT.price-import.md
+count=7
+if [[ ${RECIPE_ROW:-} == visitor-aoc ]]; then
+  contract=CONTRACT.saturday-hours.md
+  count=11
+fi
+change=$(bashy conform run "$contract" --path ../bin --fresh-home --json)
 printf '%s\n' "$change"
-printf '%s' "$change" | bashy jq -e 'length == 7 and all(.[]; .status == "PASS")' >/dev/null
+printf '%s' "$change" | bashy jq -e --argjson count "$count" 'length == $count and all(.[]; .status == "PASS")' >/dev/null
 ```
 
 ### scrub

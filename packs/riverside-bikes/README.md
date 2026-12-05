@@ -144,3 +144,28 @@ handoff. No candidate binary, real account harness or steward was launched.
 The callable `request`, `judge`, `scrub` and `publish-scratch` DAG targets are
 for the future container workflow. `judge` and full publication remain NOT_RUN;
 the scrub implementation itself was exercised by the planted-secret gate.
+
+The rehearsal row now identifies `starter-gate-stand-in`, the existing
+`bashy/tests/starter-gate-e2e/harness`, with `harness_adapter: codex` describing
+its headless argument protocol. This replaces the incompatible interactive
+`benchbot` selection. The gate's input reader checks this binding and hashes
+every pack file in place. This data change does not register a product tool or
+complete sandbox transport. The answer-key patch stays exclusively in Bashy's
+test fixtures; the real and video rows are unchanged.
+
+The gate's business-case rows are `aoc` (the rehearsal bindings), `owner-admin`
+and `solo`. Missing admin or contractor roles fall back to the owner seat in
+the existing seated workflow. They all use the gate stand-in through the codex
+adapter; the patch remains in Bashy's tests. The gate invokes this pack's
+request, judge, scrub and publish-scratch steps directly. These rows do not
+claim a working real-run transport or change the real/video bindings.
+# Visitor Saturday row
+
+`rows.visitor-aoc` adds the public-site visitor to the three rehearsal seats.
+Only that row selects `row_sources.visitor-aoc` (spec v0.4); every price row
+retains the existing v0.3 source. The gate passes `RECIPE_ROW=visitor-aoc` to
+the request and judge steps, which select Saturday's request and 11-check
+contract. The prepared implementation stays in bashy tests, never this pack.
+Visitor preflight checks the three agent bands; the visitor uses public site
+MCP with no model. The gate's fake-layer disclosure distinguishes its direct
+anonymous loopback call from satellite/outpost ingress.

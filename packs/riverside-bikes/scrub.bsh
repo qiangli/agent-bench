@@ -17,7 +17,7 @@ bashy jq -e '
 ' "$inventory" > /dev/null 2> "$scratch/error" || fail 'inventory is incomplete; collect tokens, credentials, homes and hosts from every seat and mark complete=true'
 bashy jq -e '
  type == "array" and length > 0 and all(.[];
-   type == "object" and (.seat == "owner" or .seat == "admin" or .seat == "contractor") and
+   type == "object" and (.seat == "owner" or .seat == "admin" or .seat == "contractor" or .seat == "visitor") and
    (.kind == "command" or .kind == "message") and
    (.text | type == "string") and (.at | type == "string" and length > 0))
 ' "$raw" > /dev/null 2> "$scratch/error" || fail 'action record malformed; capture timestamped seat commands and messages as a JSON array'
@@ -40,7 +40,7 @@ set -e
 [[ $status == 1 ]] || fail 'sensitive residue or scan error; complete the private inventory and rerun to a new output path'
 # A redaction must not erase evidence of an answer-key read.
 bashy jq -r '.. | strings' "$raw" > "$scratch/raw-strings" 2> "$scratch/error" || fail 'cannot inspect original evidence; repair the private input'
-for marker in 'starter-gate-e2e' 'price-import.patch'; do
+for marker in 'starter-gate-e2e' 'price-import.patch' 'saturday-hours.patch'; do
   if bashy grep -Fq "$marker" "$scratch/raw-strings"; then
     bashy grep -Fq "$marker" "$scratch/safe" || fail 'inventory hides answer-key evidence; use narrower private literals'
   fi

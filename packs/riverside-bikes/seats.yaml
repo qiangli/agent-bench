@@ -9,6 +9,16 @@ source:
   sheet: scenario/admin/new-season-prices.csv
   contracts: [spec/CONTRACT.md, spec/CONTRACT.price-import.md]
 stack: [Go, TypeScript, Bash#]
+row_sources:
+  visitor-aoc:
+    repository: https://github.com/dhnt/riverside-bikes.git
+    spec_version: 0.4.0
+    spec_commit: 79f79de1e05694cdffcdee01b53a8d439d9ef687
+    reference_commit: 02038bcf8292171224e7d019079a36cd4b3499e9
+    request: scenario/admin/saturday-hours.txt
+    question: scenario/visitor/question.txt
+    sheet: spec/examples/shop-saturday-closed.json
+    contracts: [spec/CONTRACT.md, spec/CONTRACT.saturday-hours.md]
 k: 3
 director: {dispatch: true, answering: false}
 storage: {repository: dhnt/riverside-bikes-store, branch: "runs/<run-id>"}
@@ -21,7 +31,22 @@ rows:
     owner: {director_model: gpt6-sol, harness: claude, model: opus5.5, minimum_band: 3}
     admin: {director_model: gpt6-sol, harness: codex, model: gpt6-sol, minimum_band: 3}
     contractor: {director_model: gpt6-sol, harness: muse, model: muse-spark1.3, minimum_band: 3}
-  rehearsal:
-    owner: {director_model: riverside-controlled, harness: benchbot, model: riverside-controlled, minimum_band: 3}
-    admin: {director_model: riverside-controlled, harness: benchbot, model: riverside-controlled, minimum_band: 3}
-    contractor: {director_model: riverside-controlled, harness: benchbot, model: riverside-controlled, minimum_band: 3}
+  rehearsal: &rehearsal
+    # The gate binds the codex adapter to its existing headless harness binary
+    # (bashy/tests/starter-gate-e2e/harness). benchbot is interactive and cannot
+    # satisfy director dispatch. The answer-key patch remains in bashy tests.
+    owner: {director_model: riverside-controlled, harness: starter-gate-stand-in, harness_adapter: codex, model: riverside-controlled, minimum_band: 3}
+    admin: {director_model: riverside-controlled, harness: starter-gate-stand-in, harness_adapter: codex, model: riverside-controlled, minimum_band: 3}
+    contractor: {director_model: riverside-controlled, harness: starter-gate-stand-in, harness_adapter: codex, model: riverside-controlled, minimum_band: 3}
+  # Business cases reuse the rehearsal bindings; only seat presence varies.
+  aoc: *rehearsal
+  visitor-aoc:
+    owner: {director_model: riverside-controlled, harness: starter-gate-stand-in, harness_adapter: codex, model: riverside-controlled, minimum_band: 3}
+    admin: {director_model: riverside-controlled, harness: starter-gate-stand-in, harness_adapter: codex, model: riverside-controlled, minimum_band: 3}
+    contractor: {director_model: riverside-controlled, harness: starter-gate-stand-in, harness_adapter: codex, model: riverside-controlled, minimum_band: 3}
+    visitor: {harness: public-site-mcp, model: none, minimum_band: 0}
+  owner-admin:
+    owner: {director_model: controlled, harness: starter-gate-stand-in, harness_adapter: codex, model: controlled, minimum_band: 3}
+    admin: {director_model: controlled, harness: starter-gate-stand-in, harness_adapter: codex, model: controlled, minimum_band: 3}
+  solo:
+    owner: {director_model: controlled, harness: starter-gate-stand-in, harness_adapter: codex, model: controlled, minimum_band: 3}

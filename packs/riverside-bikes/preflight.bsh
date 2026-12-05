@@ -9,12 +9,19 @@ fail() { printf 'REFUSED %s\n' "$*" >&2; exit 1; }
 data=$(bashy lens -f yaml -t json "$seats") || fail 'seats data: repair seats.yaml and rerun preflight.bsh'
 printf '%s' "$data" | bashy jq -e '
   .schema == "riverside-seats-v1" and
-  (.rows[env.SEATS_ROW] | keys == ["admin", "contractor", "owner"]) and
-  ([.rows[env.SEATS_ROW][] | .minimum_band == 3 and
+  (.rows[env.SEATS_ROW] | keys == (if env.SEATS_ROW == "visitor-aoc" then ["admin", "contractor", "owner", "visitor"] else ["admin", "contractor", "owner"] end)) and
+  (if env.SEATS_ROW == "visitor-aoc" then .rows[env.SEATS_ROW].visitor.harness == "public-site-mcp" and .rows[env.SEATS_ROW].visitor.model == "none" else true end) and
+  ([.rows[env.SEATS_ROW] | del(.visitor) | .[] | .minimum_band == 3 and
     ([.director_model, .harness, .model] | all(.[]; type == "string" and test("^[a-zA-Z0-9._-]+$")))] | all)
 ' >/dev/null || fail 'seats row: select real, video or rehearsal; repair all three bindings in seats.yaml'
-pin=$(printf '%s' "$data" | bashy jq -r '.source.spec_commit')
-[[ $pin == 7d95edc2085706df8ede723d9022a8b4836e4d0a ]] || fail 'spec pin: restore v0.3.0; a new version requires rebuilding and judging the reference'
+pin=$(printf '%s' "$data" | bashy jq -r '(.row_sources[env.SEATS_ROW] // .source).spec_commit')
+version=0.3.0
+expected=7d95edc2085706df8ede723d9022a8b4836e4d0a
+if [[ $SEATS_ROW == visitor-aoc ]]; then
+  version=0.4.0
+  expected=79f79de1e05694cdffcdee01b53a8d439d9ef687
+fi
+[[ $pin == "$expected" ]] || fail "spec pin: restore $version for $SEATS_ROW; a new version requires rebuilding and judging the reference"
 spec=$(bashy git-scm -C "$SPEC_CLONE" show "$pin:spec/SKILL.md") || fail 'spec unavailable: provision git with bashy git-scm --version and fetch the pinned public repository into SPEC_CLONE'
 printf '%s\n' "$spec" | bashy grep -q 'seat-min-band: "owner=L3 admin=L3 contractor=L3"' || fail 'spec seat floors changed: version the pack and rerun the reference contract'
 for seat in owner admin contractor; do
@@ -29,4 +36,4 @@ for seat in owner admin contractor; do
     printf 'PASS band %s %s %s L%s (minimum L3)\n' "$seat" "$role" "$model" "$band"
   done
 done
-printf 'PASS preflight %s spec=0.3.0\n' "$SEATS_ROW"
+printf 'PASS preflight %s spec=%s\n' "$SEATS_ROW" "$version"

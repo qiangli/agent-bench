@@ -12,6 +12,10 @@ bashy model add riverside-controlled --provider openai-compat --kind local --ban
 bashy "$pack/preflight.bsh" > "$scratch/preflight" || fail 'qualified rehearsal binding'
 [[ $(bashy grep -c '^PASS band ' "$scratch/preflight") == 6 ]] || fail 'all six bindings checked'
 printf 'PASS qualified-bindings\n'
+SEATS_ROW=visitor-aoc bashy "$pack/preflight.bsh" > "$scratch/visitor-preflight" || fail 'qualified visitor binding'
+[[ $(bashy grep -c '^PASS band ' "$scratch/visitor-preflight") == 6 ]] || fail 'visitor has exactly six agent bindings'
+bashy grep -q 'spec=0.4.0' "$scratch/visitor-preflight" || fail 'visitor source must select v0.4'
+printf 'PASS visitor-source-and-bindings\n'
 bashy model set riverside-controlled --set band=2 > "$scratch/model"
 if bashy "$pack/preflight.bsh" > "$scratch/refusal" 2>&1; then fail 'below-floor binding accepted'; fi
 bashy grep -q 'owner director_model riverside-controlled is band 2, below L3' "$scratch/refusal" || fail 'refusal must name binding and floor'
