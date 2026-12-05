@@ -56,7 +56,9 @@ if [[ ${RECIPE_ROW:-} == visitor-aoc ]]; then
 fi
 change=$(bashy conform run "$contract" --path ../bin --fresh-home --json)
 printf '%s\n' "$change"
-printf '%s' "$change" | bashy jq -e --argjson count "$count" 'length == $count and all(.[]; .status == "PASS")' >/dev/null
+# count is one of two fixed integers above; it is spliced into the filter
+# because bashy's jq has no --argjson.
+printf '%s' "$change" | bashy jq -e "length == $count and all(.[]; .status == \"PASS\")" >/dev/null
 ```
 
 ### scrub
