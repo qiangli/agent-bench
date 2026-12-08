@@ -180,13 +180,18 @@ students' edit and shape audiences.
 | Row | Edit | Shape | Approver | Autonomy | Style fixture result |
 | --- | --- | --- | --- | --- | --- |
 | `business` | Admins | Contractors | Owner | `approve` | PASS |
-| `family` | Team | Team | Parents as co-owners | `auto` | RED |
-| `friends` | Team | Team | Every member as co-owner | `auto` | RED |
-| `classmates` | Students | Students | Every student as co-owner | `auto` | RED |
+| `family` | Team | Team | Parents as co-owners | `auto` | PASS |
+| `friends` | Team | Team | Every member as co-owner | `auto` | PASS |
+| `classmates` | Students | Students | Every student as co-owner | `auto` | PASS |
 
-The three red rows stop at T1's approval check before sharing. Sprint 803
-Step 2 item 2 tracks the root cause. The shape service supports a single app
-owner and T1 has no verb to grant approval authority to the preset's audience.
+Family, friends and classmates were red until Sprint 803 Step 2 item 2 added
+an `approve` audience beside `edit` and `shape` (bashy 963ec548, yoke
+cc6df5b4). The style step now runs `shape scope set approve` with the
+preset's approver: TEAM-parents for family, and everyone who shapes for friends
+(TEAM) and classmates (TEAM-students). Business keeps owner-only approval. A
+classmates teacher stays a viewer. Re-run on 2026-12-07 with bashy ea28aa4c in a
+temporary home: all four rows complete, and `shape scope ls` shows the expected
+groups.
 
 From the agent-bench root, the gate host can apply a selected preset to its
 prepared fixture app before sharing. Set `TEAM_SPACE_RECIPE` to the absolute
