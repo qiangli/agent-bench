@@ -169,3 +169,35 @@ contract. The prepared implementation stays in bashy tests, never this pack.
 Visitor preflight checks the three agent bands; the visitor uses public site
 MCP with no model. The gate's fake-layer disclosure distinguishes its direct
 anonymous loopback call from satellite/outpost ingress.
+## Sprint 803 style rows
+
+`row_styles` selects the presets shipped in Bashy's `examples/team-space/styles`.
+All four rows reuse the three rehearsal bindings and use fake accounts with
+nobody present. The fixture assigns the existing seats to the preset's groups.
+For classmates, a teacher belongs only to the viewer group, outside the
+students' edit and shape audiences.
+
+| Row | Edit | Shape | Approver | Autonomy | Style fixture result |
+| --- | --- | --- | --- | --- | --- |
+| `business` | Admins | Contractors | Owner | `approve` | PASS |
+| `family` | Team | Team | Parents as co-owners | `auto` | RED |
+| `friends` | Team | Team | Every member as co-owner | `auto` | RED |
+| `classmates` | Students | Students | Every student as co-owner | `auto` | RED |
+
+The three red rows stop at T1's approval check before sharing. Sprint 803
+Step 2 item 2 tracks the root cause. The shape service supports a single app
+owner and T1 has no verb to grant approval authority to the preset's audience.
+
+From the agent-bench root, the gate host can apply a selected preset to its
+prepared fixture app before sharing. Set `TEAM_SPACE_RECIPE` to the absolute
+path to Bashy's `examples/team-space/team-space.bsh`, and set `TEAM` and
+`CIRCLE` to the fixture app and circle names.
+
+```sh
+RECIPE_ROW=business bashy dag --force -f packs/riverside-bikes/DAG.md style
+```
+
+The results above come from the pack's `style` target with recorded T1 verb
+calls. The Linux seated starter gate still needs to invoke the target on the
+fixture owner and retain its result before continuing the workflow. The local
+pack check verifies the pinned source and six model bindings for each row.

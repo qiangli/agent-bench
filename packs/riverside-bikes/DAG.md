@@ -23,6 +23,17 @@ Read pinned spec floors and check all selected director and harness models.
 bashy packs/riverside-bikes/preflight.bsh
 ```
 
+### style
+Apply the selected row's T1 preset to a prepared fixture app as its owner.
+
+```bsh
+set -euo pipefail
+: "${RECIPE_ROW:?Select a style row}" "${TEAM_SPACE_RECIPE:?Path to team-space.bsh}" "${TEAM:?Fixture app name}" "${CIRCLE:?Fixture circle}"
+export RECIPE_ROW
+preset=$(bashy lens -f yaml -t json packs/riverside-bikes/seats.yaml | bashy jq -er '.row_styles[env.RECIPE_ROW]')
+bashy --bashsharp "$TEAM_SPACE_RECIPE" style "$TEAM" "$CIRCLE" "$preset"
+```
+
 ### request
 Read the pinned request for the admin seat's eventual chat send. Does not send it.
 

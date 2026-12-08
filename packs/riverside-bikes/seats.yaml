@@ -20,6 +20,11 @@ row_sources:
     sheet: spec/examples/shop-saturday-closed.json
     contracts: [spec/CONTRACT.md, spec/CONTRACT.saturday-hours.md]
 k: 3
+row_styles:
+  business: business
+  family: family
+  friends: friends
+  classmates: classmates
 director: {dispatch: true, answering: false}
 storage: {repository: dhnt/riverside-bikes-store, branch: "runs/<run-id>"}
 rows:
@@ -40,6 +45,10 @@ rows:
     contractor: {director_model: riverside-controlled, harness: starter-gate-stand-in, harness_adapter: codex, model: riverside-controlled, minimum_band: 3}
   # Business cases reuse the rehearsal bindings; only seat presence varies.
   aoc: *rehearsal
+  business: *rehearsal
+  family: *rehearsal
+  friends: *rehearsal
+  classmates: *rehearsal
   visitor-aoc:
     owner: {director_model: riverside-controlled, harness: starter-gate-stand-in, harness_adapter: codex, model: riverside-controlled, minimum_band: 3}
     admin: {director_model: riverside-controlled, harness: starter-gate-stand-in, harness_adapter: codex, model: riverside-controlled, minimum_band: 3}
