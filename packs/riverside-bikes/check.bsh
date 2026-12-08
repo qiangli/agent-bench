@@ -12,6 +12,16 @@ bashy model add riverside-controlled --provider openai-compat --kind local --ban
 bashy "$pack/preflight.bsh" > "$scratch/preflight" || fail 'qualified rehearsal binding'
 [[ $(bashy grep -c '^PASS band ' "$scratch/preflight") == 6 ]] || fail 'all six bindings checked'
 printf 'PASS qualified-bindings\n'
+for style in business family friends classmates; do
+  export RIVERSIDE_STYLE=$style
+  bashy lens -f yaml -t json "$pack/seats.yaml" | bashy jq -e '
+    env.RIVERSIDE_STYLE as $style |
+    .row_styles[$style] == $style and .rows[$style] == .rows.rehearsal
+  ' >/dev/null || fail "$style preset or rehearsal bindings"
+  SEATS_ROW=$style bashy "$pack/preflight.bsh" > "$scratch/style-preflight" || fail "$style preflight"
+  [[ $(bashy grep -c '^PASS band ' "$scratch/style-preflight") == 6 ]] || fail "$style must check all six bindings"
+  printf 'PASS %s preset-selection-and-bindings\n' "$style"
+done
 SEATS_ROW=visitor-aoc bashy "$pack/preflight.bsh" > "$scratch/visitor-preflight" || fail 'qualified visitor binding'
 [[ $(bashy grep -c '^PASS band ' "$scratch/visitor-preflight") == 6 ]] || fail 'visitor has exactly six agent bindings'
 bashy grep -q 'spec=0.4.0' "$scratch/visitor-preflight" || fail 'visitor source must select v0.4'
